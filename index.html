@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Quiet Chess</title>
+<meta name="description" content="A calm chess coach: lessons, puzzles and games against the computer.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="web.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quiet Chess">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e2ece4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10201f" media="(prefers-color-scheme: dark)">
+<script>self.WEB = 1; if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.storage?.persist?.().catch?.(() => {}); });</script>
+</head><body>
+<div id="app">
+  <main id="left"><div id="scene"></div><div id="play"><div class="bar" id="barT"></div><div id="board"></div><div class="bar" id="barB"></div></div></main>
+  <section id="right" aria-label="Coach"><div class="pg" id="pg"></div><div class="act" id="act"></div></section>
+  <nav id="nav" aria-label="Sections"></nav>
+</div>
+<div class="sr" id="live" aria-live="polite"></div>
+<script src="web.js"></script><script src="chess.js"></script><script src="pieces.js"></script><script src="lessons.js"></script><script src="puzzles.js"></script><script src="bots.js"></script><script src="coach.js"></script><script src="board.js"></script><script src="guide.js"></script><script src="app.js"></script>
+</body></html>

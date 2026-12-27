@@ -1,0 +1,14 @@
+/* Home Screen app: keep clear of the camera, clock and home bar, while colors still reach the edges */
+:root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--vh:calc(100dvh - var(--t) - var(--b));--vw:calc(100vw - var(--l) - var(--r))}
+html,body{height:100dvh}
+#left{padding-top:var(--t);padding-left:var(--l);padding-bottom:var(--b)}#right{padding-top:var(--t);padding-right:var(--r)}
+nav{box-sizing:content-box;padding-bottom:var(--b);padding-right:calc(10px + var(--r))}
+.gin{padding-top:calc(18px + var(--t));padding-bottom:calc(28px + var(--b));padding-right:calc(var(--pad) + var(--r))}
+@media(max-width:599px){#left{padding:var(--t) var(--r) 0 var(--l);height:calc(clamp(130px,27vh,230px) + var(--t))}#right{padding:0 var(--r) 0 var(--l)}.lobby #right{padding-top:var(--t)}
+nav{padding-inline:calc(10px + var(--l)) calc(10px + var(--r))}.lesson #right{padding-bottom:var(--b)}
+.gin{padding-top:calc(12px + var(--t));padding-inline:calc(var(--pad) + var(--l)) calc(var(--pad) + var(--r))}}
+@media(min-width:600px) and (max-aspect-ratio:1/1){#left{padding:var(--t) var(--r) 0 var(--l)}#right{padding:0 var(--r) 0 var(--l)}nav{padding-inline:calc(10px + var(--l)) calc(10px + var(--r))}
+.gin{padding-top:18px;padding-inline:calc(var(--pad) + var(--l)) calc(var(--pad) + var(--r))}}
+@media(min-width:600px) and (min-aspect-ratio:1/1){#app{grid-template-columns:var(--c1,minmax(0,1fr)) minmax(0,1fr)}#guide{left:var(--c1,50%);width:auto;right:0}}
+@media(min-width:600px) and (max-aspect-ratio:1/1){#app{grid-template-rows:var(--r1,50%) minmax(0,1fr) auto}#guide{inset:var(--r1,50%) 0 0 0;height:auto}}
+@media(display-mode:standalone) and (min-width:600px) and (max-aspect-ratio:1/1){.board #play{padding-top:24px}}
