@@ -296,6 +296,7 @@ function vPlay() {
 <div class="seg" role="group" aria-label="Game type"><button type="button" data-a="mode" data-v="coach" aria-pressed="${mode === 'coach'}">Coached</button><button type="button" data-a="mode" data-v="test" aria-pressed="${mode === 'test'}">Test</button></div>
 <p class="dim">${mode === 'coach' ? 'Hints, takebacks, and a word before a mistake costs you. Your rating stays put.' : `No help, like a real game. Your rating of ${Math.round(S.rating)} moves with the result.`}</p>
 <div class="seg" role="group" aria-label="Your color">${[['w', 'White'], ['b', 'Black'], ['r', 'Either']].map(([k, n]) => `<button type="button" data-a="col" data-v="${k}" aria-pressed="${color === k}">${n}</button>`).join('')}</div>
+<p class="dim">The numbers show strength: higher is harder. You’re about ${Math.round(S.rating)}.</p>
 <div class="rows">${[s, ...BOTS.filter(x => x !== s)].map(x => row('pick', x.name, x === s ? 'A good match for you. ' + x.line : x.line, 'about ' + x.elo, x.id === pick ? 'pick' : '', face(x), `data-id="${x.id}" aria-pressed="${x.id === pick}"`)).join('')}</div>`, btn('start', `Play ${b.name}`, 'go', `data-id="${b.id}" data-m="${mode}"`), true);
   board.set(new Pos(), { flip: color === 'b' });
 }
