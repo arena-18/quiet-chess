@@ -110,14 +110,25 @@ function idea(p, m) {
   if (pc === 1) return 'is a useful, solid pawn move';
   return `finds a better square for the ${NM[pc]}`;
 }
-const San = (p, u) => p.san(p.find(u));
+/* A move in plain words, never chess shorthand.
+   full: "King takes the bishop on e8"   to: "king to e8", for use inside a sentence   tag: "takes e8", shown beside a picture of the piece */
+const up = s => s[0].toUpperCase() + s.slice(1);
+function words(p, m) {
+  const f = mFrom(m), t = mTo(m), k = abs(p.b[f]), cap = abs(p.b[t]) || (mFlag(m) === 1 ? 1 : 0), at = name(t);
+  if (mFlag(m) === 2) return { full: 'Castling', to: 'castling', tag: 'castles', k };
+  const two = p.legal().some(x => mTo(x) === t && mFrom(x) !== f && abs(p.b[mFrom(x)]) === k), who = NM[k] + (two ? ' from ' + name(f) : ''), pr = mPromo(m) ? `, becoming a ${NM[mPromo(m)]}` : '';
+  return { full: up(cap ? `${who} takes the ${NM[cap]} on ${at}` : `${who} to ${at}`) + pr, to: `${who} to ${at}`, tag: (cap ? 'takes ' : '') + at, k };
+}
+// what a move does, without naming its square twice
+const does = (p, m) => idea(p, m).replace(/^trades on \S+$/, () => { const a = pieceAt(p, mFrom(m)), b = p.b[mTo(m)] ? pieceAt(p, mTo(m)) : 'pawn'; return a === b ? `trades ${a}s` : `trades the ${a} for the ${b}`; }).replace(new RegExp(`^((?:takes|wins) .*?) on ${name(mTo(m))}\\b`), '$1');
+const tell = (p, m) => `${up(words(p, m).to)} ${does(p, m)}.`;
 // why a move was bad: { text, arrows }  before: Pos, mv: uci played, reply: engine line after it, best: engine line before it
 function whyBad(before, mv, reply, best) {
   const me = before.side, opp = side(-me), after = new Pos(before.fen()); after.make(after.find(mv));
   const r = reply && reply[0], arrows = []; let text = '';
   if (after.over() === 'stalemate') return { text: 'That is stalemate: your opponent has no legal move, so the game is a draw.', arrows };
   if (r) {
-    const rm = after.find(r.move), rs = after.san(rm), t = mTo(rm); arrows.push(r.move);
+    const rm = after.find(r.move), rs = words(after, rm).to, Rs = up(rs), t = mTo(rm); arrows.push(r.move);
     const q = new Pos(after.fen()); q.make(rm);
     // follow the line four plies and count material
     const l = new Pos(after.fen()); let n = 0; for (const u of r.pv.slice(0, 5)) { const m = l.find(u); if (!m) break; l.make(m); n++; } if (n % 2 === 0 && n) l.undo();
@@ -126,11 +137,11 @@ function whyBad(before, mv, reply, best) {
     else if (isM(r.score)) text = `This lets ${opp} force checkmate, starting with ${rs}.`;
     else {
       const h = hits(q, t), cap = after.b[t] && after.see(t, -me);
-      if (cap >= 100 && abs(after.b[t]) !== 1) text = cap >= VAL[abs(after.b[t])] - 10 ? `${opp} can take your ${pieceAt(after, t)} on ${name(t)} for free with ${rs}.` : `${opp} wins material with ${rs}: your ${pieceAt(after, t)} is worth more than what you get back.`;
-      else if (h.length >= 2 && lost >= 80) text = `${rs} attacks your ${join(h.slice(0, 3).map(s => pieceAt(after, s)))} at the same time.`;
+      if (cap >= 100 && abs(after.b[t]) !== 1) text = cap >= VAL[abs(after.b[t])] - 10 ? `${opp} can take your ${pieceAt(after, t)} on ${name(t)} for free with the ${pieceAt(after, mFrom(rm))}.` : `${opp} wins material by taking your ${pieceAt(after, t)} on ${name(t)} with the ${pieceAt(after, mFrom(rm))}. That ${pieceAt(after, t)} is worth more than what you get back.`;
+      else if (h.length >= 2 && lost >= 80) text = `${Rs} attacks your ${join(h.slice(0, 3).map(s => pieceAt(after, s)))} at the same time.`;
       else if (lost >= 250) text = `After ${rs} you end up losing about ${lost >= 800 ? 'a queen' : lost >= 450 ? 'a rook' : 'a piece'}.`;
-      else if (lost >= 90) text = `${rs} wins a pawn or more.`;
-      else if (q.inCheck()) text = `${rs} gives check and leaves your king exposed.`;
+      else if (lost >= 90) text = `${Rs} wins a pawn or more.`;
+      else if (q.inCheck()) text = `${Rs} gives check and leaves your king exposed.`;
     }
   }
   const b = best && best[0];
@@ -141,7 +152,7 @@ function whyBad(before, mv, reply, best) {
   }
   return { text: text || 'It lets your opponent take over.', arrows };
 }
-function better(before, best) { const b = best && best[0]; if (!b) return ''; const m = before.find(b.move); return m ? `${before.san(m)}, which ${idea(before, m)}.` : ''; }
+function better(before, best) { const b = best && best[0]; if (!b) return ''; const m = before.find(b.move); return m ? `${words(before, m).to}, which ${does(before, m)}.` : ''; }
 // three hints, each saying a little more
 function hint(p, best, level) {
   const b = best[0], m = p.find(b.move), i = idea(p, m), me = p.side, f = mFrom(m);
@@ -156,7 +167,7 @@ function hint(p, best, level) {
     return { text: 'Nothing is forcing. Which of your pieces is doing the least?' };
   }
   if (level === 1) return { text: `Look at your ${pieceAt(p, f)} on ${name(f)}.`, sq: [name(f)] };
-  return { text: `${p.san(m)} ${i}.`, arrow: b.move };
+  return { text: tell(p, m), arrow: b.move };
 }
 // grade by how much winning chance a move gave away
 const grade = loss => loss < 1.5 ? 'best' : loss < 5 ? 'good' : loss < 11 ? 'ok' : loss < 20 ? 'mistake' : 'blunder';
@@ -223,5 +234,5 @@ function peek(p0, s, whose, rate) {
 function watch(p, me, last) { const h = hanging(p, me)[0]; if (!h) return -1; const a = p.attackers(h.s, -me); return a.includes(last) ? last : a.sort((x, y) => VAL[abs(p.b[x])] - VAL[abs(p.b[y])])[0]; }
 const accuracy = loss => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 
-root.Coach = { analyse, botPlay, own, startSf, hanging, idea, whyBad, better, hint, grade, accuracy, lossOf, whyMate, peek, watch, win, isM, material, NM, get strong() { return !!sf; } };
+root.Coach = { words, tell, analyse, botPlay, own, startSf, hanging, idea, whyBad, better, hint, grade, accuracy, lossOf, whyMate, peek, watch, win, isM, material, NM, get strong() { return !!sf; } };
 })(self);

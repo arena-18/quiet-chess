@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id), C = Chess, { Pos, START, uci, name, MATE } = C, K = Coach;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const low = t => t[0].toLowerCase() + t.slice(1);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const app = $('app'), pg = $('pg'), act = $('act'), board = new Board($('board'));
 const ic = { today: '<path d="M12 4v2M5 7l1.500 1.500M19 7l-1.500 1.500M3 18h18M7 18a5 5 0 0 1 10 0"/>', learn: '<path d="M12 6c-2-1.500-5-2-8-1.500v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-13C17 4 14 4.500 12 6zM12 6v13"/>', puzzles: '<path d="M5 8h4a2.200 2.200 0 1 1 4 0h4v4a2.200 2.200 0 1 1 0 4v4H5z"/>', play: '<path d="M8 20h9M9 17c0-4 3-5 4-7-2 1.500-4 1.500-5.500 2.500L6 11c1-2.500 2-4 4-5.500L10 4c5 0 7 4 7 9 0 2-.5 3-1 4z"/>', progress: '<path d="M4 19h16M6 15l4-5 3 3 5-7"/>' };
@@ -267,21 +268,21 @@ function score(ok) { // first try decides
   if (id[0] !== '~') S.seen[id] = 1;
 }
 async function puzMove(u, m) {
-  const p = Z.pos, want = Z.p.sol[Z.k], tok = Z.tok, s = p.san(m), i = K.idea(p, m), q = new Pos(p.fen()); q.make(q.find(u)); const mate = q.over() === 'mate';
+  const p = Z.pos, want = Z.p.sol[Z.k], tok = Z.tok, s = K.words(p, m).full, i = K.idea(p, m), q = new Pos(p.fen()); q.make(q.find(u)); const mate = q.over() === 'mate';
   if (u !== want && !mate) {
     if (!Z.scored) { score(false); save(); } Z.fail = true; snd.no(); Z.hl = []; Z.arrow = null; Z.lock = true; Z.pos = q; Z.last = u; Z.msg = `<b>${esc(s)}</b> is not it. Checking why.`; vPuzzle();
     const [r] = await Promise.all([K.analyse(q.fen(), { time: 300 }), wait(500)]); if (Z?.tok !== tok) return; let why = '';
     if (r[0]) { const w = K.whyBad(p, u, r, null); why = w.text === 'It lets your opponent take over.' || /easier game/.test(w.text) ? `It is playable, but there is something much stronger.` : w.text; if (w.arrows[0]) Z.arrow = { m: w.arrows[0], c: 'bad' }; }
     Z.msg = `<b>${esc(s)}</b> is not it. ${esc(why)}`; vPuzzle(); await wait(1500); if (Z?.tok !== tok) return; Z.pos = p; Z.last = Z.k ? Z.p.sol[Z.k - 1] : Z.p.last; Z.arrow = null; Z.lock = false; Z.msg += ' Try again.'; return vPuzzle();
   }
-  moveSnd(p, m); p.make(m); Z.last = u; Z.k++; Z.hl = []; Z.arrow = null; Z.msg = null; Z.why ||= [s, i];
-  if (mate || Z.k >= Z.p.sol.length) { Z.done = true; score(!Z.fail); day().p++; save(); snd.good(); const [a, b] = Z.why, t = Z.p.th.split(' ')[0]; Z.msg = `<b>${esc(TH[t] || 'Well spotted')}.</b> ${esc(a)} ${esc(b)}${mate && b !== 'is checkmate' ? ' and leads to checkmate' : ''}.`; say('Solved'); return vPuzzle(); }
+  const why1 = K.tell(p, m).slice(0, -1); moveSnd(p, m); p.make(m); Z.last = u; Z.k++; Z.hl = []; Z.arrow = null; Z.msg = null; Z.why ||= [why1, i];
+  if (mate || Z.k >= Z.p.sol.length) { Z.done = true; score(!Z.fail); day().p++; save(); snd.good(); const [a, b] = Z.why, t = Z.p.th.split(' ')[0]; Z.msg = `<b>${esc(TH[t] || 'Well spotted')}.</b> ${esc(a)}${mate && b !== 'is checkmate' ? ' and leads to checkmate' : ''}.`; say('Solved'); return vPuzzle(); }
   Z.lock = true; vPuzzle(); await wait(520); if (Z?.tok !== tok) return; const r = p.find(Z.p.sol[Z.k]); moveSnd(p, r); p.make(r); Z.last = Z.p.sol[Z.k]; Z.k++; Z.lock = false; vPuzzle();
 }
 function puzHint() {
   if (Z.lock) return; const u = Z.p.sol[Z.k], p = Z.pos, m = p.find(u), t = Z.p.th; if (Z.h > 0 && !Z.scored) { score(false); save(); } if (Z.h > 0) Z.fail = true;
   if (Z.h === 0) Z.msg = /mate\d|backrank/.test(t) ? 'There is a forced checkmate. Look at every check.' : /hanging/.test(t) ? 'One enemy piece has no protection.' : /fork/.test(t) ? 'Find one move that attacks two things.' : /pin|skewer/.test(t) ? 'Look for two pieces on the same line.' : /discovered/.test(t) ? 'Move one piece to open a line for another.' : /promotion/.test(t) ? 'A pawn is closer than it looks.' : 'Something can be won by force. Try checks and captures first.';
-  else if (Z.h === 1) { Z.hl = [u.slice(0, 2)]; Z.msg = `It starts with the ${K.NM[Math.abs(p.b[C.mFrom(m)])]} on ${u.slice(0, 2)}.`; } else { Z.arrow = u; Z.msg = `Play <b>${esc(p.san(m))}</b>.`; }
+  else if (Z.h === 1) { Z.hl = [u.slice(0, 2)]; Z.msg = `It starts with the ${K.NM[Math.abs(p.b[C.mFrom(m)])]} on ${u.slice(0, 2)}.`; } else { Z.arrow = u; Z.msg = `Play <b>${esc(low(K.words(p, m).full))}</b>.`; }
   Z.h++; vPuzzle();
 }
 
@@ -308,10 +309,10 @@ async function botTurn() {
   const tok = G.tok, b = G.b, c = G.c; vGame(); let u = null;
   if (b.book && c.moves.length < 14 && Math.random() < b.book) { const o = BK.filter(x => x.m.length > c.moves.length && c.moves.every((m, i) => x.m[i] === m)); if (o.length) u = o[Math.random() * o.length | 0].m[c.moves.length]; }
   const g = G; [u] = await Promise.all([u || K.botPlay(G.pos.fen(), b), wait(650 + Math.random() * 500)]); if (G !== g || G.tok !== tok || G.over) return;
-  const m = G.pos.find(u) || G.pos.legal()[0]; moveSnd(G.pos, m); const s = G.pos.san(m); G.pos.make(m); c.moves.push(uci(m)); say(`${b.name} played ${s}`); G.eye = c.mode === 'coach' ? K.watch(G.pos, c.me, C.mTo(m)) : -1; save(); turn();
+  const m = G.pos.find(u) || G.pos.legal()[0]; moveSnd(G.pos, m); const s = low(K.words(G.pos, m).full); G.pos.make(m); c.moves.push(uci(m)); say(`${b.name} played ${s}`); G.eye = c.mode === 'coach' ? K.watch(G.pos, c.me, C.mTo(m)) : -1; save(); turn();
 }
 async function gameMove(u, m) {
-  const c = G.c, before = new Pos(G.pos.fen()), pre = G.pre, s = G.pos.san(m); moveSnd(G.pos, m); G.pos.make(m); c.moves.push(u); G.hint = null; G.msg = null; G.pre = null; G.eye = -1; const tok = G.tok = Math.random(); save();
+  const c = G.c, before = new Pos(G.pos.fen()), pre = G.pre, s = low(K.words(G.pos, m).full); moveSnd(G.pos, m); G.pos.make(m); c.moves.push(u); G.hint = null; G.msg = null; G.pre = null; G.eye = -1; const tok = G.tok = Math.random(); save();
   if (G.pos.over()) return endGame(); if (c.mode !== 'coach' || !pre) return turn();
   G.check = true; vGame(); pre.hurry(); const g = G, best = await pre; if (G !== g || G.tok !== tok) return;
   const top = best[0], alt = best.find(l => l.move === u); let loss = 0, reply = null;
@@ -320,7 +321,7 @@ async function gameMove(u, m) {
   if (loss >= limit0) { const c2 = await K.lossOf(before.fen(), u, 600); if (G !== g || G.tok !== tok) return; loss = c2.loss; if (c2.reply[0]?.move) reply = c2.reply; if (c2.best[0]) best.splice(0, best.length, ...c2.best); }
   G.check = false; const limit = S.rating < 700 ? 16 : S.rating < 1200 ? 13 : 10;
   if (loss >= limit && reply) { const w = K.whyBad(before, u, reply, best); G.pause = { u, s, w, best, before, reply }; snd.no(); say('Hold on. ' + w.text); return vGame(); }
-  const i = K.idea(before, m); G.msg = loss < 2 ? { k: 'yes', h: /takes|wins|forks|checkmate/.test(i) ? 'Excellent' : 'Good move', t: `${s} ${i}.` } : loss < 6 ? { k: '', h: 'Fine', t: `${s} ${i}.` } : { k: '', h: 'Playable', t: `A little stronger was ${K.better(before, best)}` };
+  const i = K.idea(before, m); G.msg = loss < 2 ? { k: 'yes', h: /takes|wins|forks|checkmate/.test(i) ? 'Excellent' : 'Good move', t: K.tell(before, m) } : loss < 6 ? { k: '', h: 'Fine', t: K.tell(before, m) } : { k: '', h: 'Playable', t: `A little stronger was ${K.better(before, best)}` };
   turn();
 }
 function back(n) { for (let i = 0; i < n && G.c.moves.length; i++) { G.c.moves.pop(); G.pos.undo(); } G.eye = -1; G.pause = null; G.check = false; G.msg = null; G.c.h++; save(); turn(); }
@@ -352,7 +353,7 @@ function peekNote(s) { const e = $('pk'); if (!e || !G) return; e.hidden = s < 0
 const ways = e => `<div class="ways">${e.why.steps.map((s, i) => `<button type="button" data-a="why" data-i="${i}" aria-pressed="${e.on === i}"><b>${s.h}</b><span>${esc(s.t)}</span></button>`).join('')}</div><p class="way">${esc(e.why.steps[e.on < 0 ? e.why.key : e.on].t)}</p>`;
 const picture = e => ({ arrows: [], hl: [], bad: [], wall: [], ...(e.on < 0 ? e.why.all : e.why.steps[e.on]) });
 function showWay(i) { const e = G?.over; if (!e?.why) return; e.on = e.on === i ? -1 : i; pg.querySelectorAll('.ways button').forEach((b, k) => b.setAttribute('aria-pressed', k === e.on)); const s = e.why.steps[e.on < 0 ? e.why.key : e.on]; pg.querySelector('.way').textContent = s.t; board.opts(picture(e)); say(s.t); }
-function moveList(mv, at, gr) { const p = new Pos(); let h = ''; mv.forEach((u, i) => { const m = p.find(u); if (i % 2 === 0) h += `<i>${i / 2 + 1}.</i>`; h += gr ? `<button type="button" data-a="ply" data-i="${i + 1}" class="${gr[i] || ''} ${i + 1 === at ? 'at' : ''}">${p.san(m)}</button>` : `<span style="padding:4px 7px">${p.san(m)}</span>`; p.make(m); }); return h ? `<div class="moves">${h}</div>` : ''; }
+function moveList(mv, at, gr) { const p = new Pos(); let h = ''; mv.forEach((u, i) => { const m = p.find(u), w = K.words(p, m), t = pieceSvg(p.b[C.mFrom(m)]) + w.tag; if (i % 2 === 0) h += `${i ? '</div>' : ''}<div><i>${i / 2 + 1}.</i>`; h += gr ? `<button type="button" data-a="ply" data-i="${i + 1}" class="${gr[i] || ''} ${i + 1 === at ? 'at' : ''}" aria-label="${w.full}">${t}</button>` : `<span role="img" aria-label="${w.full}">${t}</span>`; p.make(m); }); return h ? `<div class="moves">${h}</div></div>` : ''; }
 function endGame(resign) {
   const { c, pos, b } = G, o = resign ? 'resign' : pos.over(), won = o === 'mate' && pos.side !== c.me, lost = resign || (o === 'mate' && pos.side === c.me), r = won ? 1 : lost ? 0 : .5; let d;
   if (c.mode === 'test') { const e = 1 / (1 + 10 ** ((b.elo - S.rating) / 400)), n = S.rh.length, k = n < 8 ? 80 : n < 20 ? 48 : 28; d = Math.round(k * (r - e)); S.rating = Math.max(100, S.rating + d); S.rh.push([Date.now(), S.rating]); }
@@ -386,7 +387,7 @@ function grades() {
   R.keys = R.loss.map((l, i) => [l, i]).filter(([l, i]) => mine(i) && l >= 11).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]).sort((a, b) => a - b);
 }
 async function explain() {
-  const r = R, i = r.at - 1; r.note = null; if (i < 0 || !r.ev) return vReview(); const p = new Pos(r.ps[i]), u = r.mv[i], m = p.find(u), g = r.gr[i], s = p.san(m), my = p.side === r.g.me;
+  const r = R, i = r.at - 1; r.note = null; if (i < 0 || !r.ev) return vReview(); const p = new Pos(r.ps[i]), u = r.mv[i], m = p.find(u), g = r.gr[i], s = K.words(p, m).full, my = p.side === r.g.me;
   if (g === 'mistake' || g === 'blunder') { vReview(); const [best, reply] = [await K.analyse(r.ps[i], { time: 350 }), await K.analyse(r.ps[i + 1], { time: 350 })]; if (R !== r || r.at !== i + 1) return; const w = K.whyBad(p, u, reply, best); let t = w.text; if (!my) { const o = p.side > 0 ? 'Black' : 'White'; t = t.replace(/your opponent/g, '@').replace(/\byour\b/g, 'their').replace(/\byou\b/g, 'they').replace(/\bYou\b/g, 'They').replace(o + ' has', 'You have').replace(o + ' wins', 'You win').replace(new RegExp('^' + o), 'You').replace(o, 'you').replace(/@/g, 'you'); } r.note = { k: 'warn', h: `${s}, a ${g === 'blunder' ? 'big mistake' : 'mistake'}`, t: `${t} ${best[0] && best[0].move !== u ? 'Stronger was ' + K.better(p, best) : ''}`, a: best[0] ? [best[0].move] : [] }; }
   else r.note = { k: g === 'best' || g === 'good' ? 'yes' : '', h: `${s}, ${{ best: 'the best move', good: 'a good move', ok: 'playable' }[g]}`, t: `It ${K.idea(p, m)}.`, a: g === 'ok' && r.ev[i][1] ? [r.ev[i][1]] : [] };
   vReview();
@@ -398,7 +399,7 @@ function vReview() {
   if (!ev) h += `<h2>${res}</h2><p class="say">Looking through every move…</p><div class="prog"><i id="rp" style="width:${R.n / R.ps.length * 100}%"></i></div>`;
   else {
     h += n ? `<div class="note ${n.k}"><h3>${esc(n.h)}</h3><p>${esc(n.t)}</p></div>` : '';
-    h += `<h2>${res}</h2><svg class="chart" id="evc" role="img" aria-label="Who was ahead during the game"></svg>${R.keys.length ? `<div><h3>Moments that mattered</h3><div class="chips" style="margin-top:8px">${R.keys.map(k => { const q = new Pos(R.ps[k]); return `<button type="button" data-a="ply" data-i="${k + 1}" aria-pressed="${k + 1 === at}">Move ${(k >> 1) + 1}, ${q.san(q.find(mv[k]))}</button>`; }).join('')}</div></div>` : '<p>No real mistakes from you in this game. Lovely.</p>'}
+    h += `<h2>${res}</h2><svg class="chart" id="evc" role="img" aria-label="Who was ahead during the game"></svg>${R.keys.length ? `<div><h3>Moments that mattered</h3><div class="chips" style="margin-top:8px">${R.keys.map(k => { const q = new Pos(R.ps[k]); return `<button type="button" data-a="ply" data-i="${k + 1}" aria-pressed="${k + 1 === at}">Move ${(k >> 1) + 1}, ${esc(low(K.words(q, q.find(mv[k])).full))}</button>`; }).join('')}</div></div>` : '<p>No real mistakes from you in this game. Lovely.</p>'}
 <div class="big"><div><b>${R.acc[0]}%</b><span>your accuracy</span></div><div><b>${R.acc[1]}%</b><span>${b.name}</span></div></div>${moveList(mv, at, R.gr)}${opening(mv) ? `<p class="dim">Opening: ${esc(opening(mv))}</p>` : ''}`;
   }
   const mineBad = before && (i % 2 ? -1 : 1) === g.me;

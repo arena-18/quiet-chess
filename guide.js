@@ -18,12 +18,15 @@ const MORE = [
   ['Promotion', 'A pawn that reaches the far side turns into any piece you choose, almost always a queen.', mini(dot(2, 0) + pc('P', 2, 1))],
   ['En passant', 'If an enemy pawn jumps two squares and lands beside yours, you may take it as if it had moved one. Only on the very next move.', mini(cap(3, 2) + pc('P', 2, 2) + pc('P', 3, 2, 'b') + dot(3, 1))],
 ];
+const CODE = [['K', 'King'], ['Q', 'Queen'], ['R', 'Rook'], ['B', 'Bishop'], ['N', 'Knight, since K is the king'], ['e4', 'No capital letter means a pawn'], ['x', 'Takes'], ['+', 'Check'], ['#', 'Checkmate'], ['O-O', 'Castles']];
 root.openGuide = () => {
   let d = document.getElementById('guide'); if (!d) { d = document.createElement('dialog'); d.id = 'guide'; d.setAttribute('aria-labelledby', 'gt'); document.body.append(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
   d.innerHTML = `<div class="gin"><header><h2 id="gt">The pieces</h2><button type="button" class="btn sm" data-close>Close</button></header>
 <p class="dim">Dots are moves, rings are captures. In a game, tap any piece to see its own, even your opponent’s.</p>
 ${LIST.map(([n, v, how, tip, b]) => `<section>${b}<div><h3>${n} <small>worth ${v}</small></h3><p>${how}</p><p class="dim">${tip}</p></div></section>`).join('')}
-<h2 class="gh">Special moves</h2>${MORE.map(([n, how, b]) => `<section>${b}<div><h3>${n}</h3><p>${how}</p></div></section>`).join('')}</div>`;
+<h2 class="gh">Special moves</h2>${MORE.map(([n, how, b]) => `<section>${b}<div><h3>${n}</h3><p>${how}</p></div></section>`).join('')}
+<h2 class="gh">Chess shorthand</h2><p>This app says moves in words. Books and other apps use a short code, such as <b>Kxe8</b>: the <b>K</b>ing takes (<b>x</b>) what is on <b>e8</b>.</p>
+<dl class="sh">${CODE.map(([c, w]) => `<div><dt>${c}</dt><dd>${w}</dd></div>`).join('')}</dl></div>`;
   if (!d.open) d.showModal(); d.scrollTop = 0; d.querySelector('.gin').scrollTop = 0;
 };
 })(self);
