@@ -1,5 +1,5 @@
 // Saves the whole game on the device, so it opens and plays without internet.
-const V = 'qc-1fbb308415', EXT = 'qc-ext-1';
+const V = 'qc-6a18311f6a', EXT = 'qc-ext-1';
 const FILES = ["./","style.css","chess.js","worker.js","pieces.js","lessons.js","puzzles.js","bots.js","coach.js","board.js","guide.js","app.js","web.css","web.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 const SF = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js', FONT = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap';
 const outside = u => u.startsWith('https://cdnjs.cloudflare.com/') || u.startsWith('https://fonts.googleapis.com/') || u.startsWith('https://fonts.gstatic.com/');

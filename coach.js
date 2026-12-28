@@ -1,6 +1,6 @@
 // Engines plus the plain-English explanations.
 (function (root) {
-const C = Chess, { Pos, VAL, MATE, name, uci, mFrom, mTo, mPromo, mFlag } = C;
+const C = Chess, { Pos, VAL, MATE, sq, name, uci, mFrom, mTo, mPromo, mFlag } = C;
 const NM = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const abs = Math.abs, isM = s => s > MATE - 300;
 const win = s => isM(s) ? 100 : isM(-s) ? 0 : 50 + 50 * (2 / (1 + Math.exp(-0.003 * s)) - 1); // chance of winning, 0-100
@@ -177,9 +177,20 @@ async function lossOf(before, u, time) {
   const b = p.legal().length ? await analyse(p.fen(), { time }) : [{ score: p.inCheck() ? -MATE : 0, move: '', pv: [] }];
   return { loss: !a[0] || a[0].move === u ? 0 : Math.max(0, win(a[0].score) - win(-b[0].score)), best: a, reply: b };
 }
+/* How the side to move is in check, in plain words. u is the move that gave it, so a check from a piece that did not move can be explained.
+   Returns null when there is no check. t: a sentence   past: the same, once the moment has passed   because: for "That is check, because ..." */
+function check(p, win, u) {
+  const k = p.king(p.side), chk = p.attackers(k, -p.side); if (!chk.length) return null;
+  const at = s => `${NM[abs(p.b[s])]} on ${name(s)}`, c = chk[0], n = abs(p.b[c]), df = abs((c & 7) - (k & 7)), dr = abs((c >> 4) - (k >> 4)), w = win === 'Your' ? 'your' : win;
+  const how = n === 2 ? 'with its L-shaped jump' : n === 1 ? 'diagonally, the way pawns take' : Math.max(df, dr) === 1 ? 'from right next to it' : !dr ? 'straight across the row' : !df ? 'straight along the column' : 'along the diagonal';
+  const f = u ? sq(u.slice(0, 2)) : -1, t = u ? sq(u.slice(2, 4)) : -1, castled = u && abs(p.b[t]) === 6 && abs(f - t) === 2, arrows = chk.map(s => ({ m: name(s) + name(k) }));
+  if (chk.length > 1) { const two = join0(chk.map(at)); return { t: `${win} ${two} both attack the king at once.`, past: `${w} ${two} both attacked the king at once`, because: 'two pieces attack the king at once', arrows }; }
+  if (u && t !== c && !castled) { const m = NM[abs(p.b[t])]; return { t: `Moving the ${m} opened the way for ${w} ${at(c)}. It attacks the king ${how}.`, past: `moving the ${m} opened the way for ${w} ${at(c)} to attack the king`, because: `it opens the way for ${w} ${at(c)} to attack the king`, arrows }; }
+  return { t: `${win} ${at(c)} attacks the king ${how}.`, past: `${w} ${at(c)} attacked the king ${how}`, because: castled ? `${w} ${at(c)} attacks the king` : `it attacks the king ${how}`, arrows };
+}
 /* Why a position is checkmate: the check, then the three ways out and why each one fails.
    win and lose are how the two sides are named, such as "Your" and "Pip's". Each step carries what to draw on the board. */
-function whyMate(p, win, lose) {
+function whyMate(p, win, lose, u) {
   const L = p.side, W = -L, k = p.king(L), chk = p.attackers(k, W), low = s => s === 'Your' ? 'your' : s, w = low(win), l = low(lose), n = name, ar = (a, b, c) => ({ m: n(a) + n(b), c });
   const nm = s => NM[abs(p.b[s])], many = s => p.b.reduce((c, x) => c + (x === p.b[s]), 0) > 1, at = s => `${nm(s)} on ${n(s)}`, short = s => many(s) ? at(s) : nm(s), near = s => Math.max(abs((s & 7) - (k & 7)), abs((s >> 4) - (k >> 4))) === 1;
   const group = a => join0([...new Set(a)].map(x => { const c = a.filter(y => y === x).length; return c > 1 ? `${['two', 'three', 'four', 'five'][c - 2]} ${x}s` : x; }));
@@ -189,7 +200,7 @@ function whyMate(p, win, lose) {
   const pinned = f => { const o = []; for (const m of p.gen()) { const s = mFrom(m); if (s === k || !f(m) || o.some(x => x[0] === s)) continue; const q = new Pos(p.fen()); q.b[mTo(m)] = q.b[s]; q.b[s] = 0; if (mFlag(m) === 1) q.b[mTo(m) - 16 * L] = 0; const g = q.attackers(k, W)[0]; if (g !== undefined) o.push([s, g]); } return o; };
   const pin = ([s, g], v) => `${lose} ${at(s)} could ${v}, but that would open the king to ${w} ${at(g)}.`;
   const alone = !p.b.some(x => x * L > 0 && x !== L * 6), steps = [], c = chk[0], two = chk.length > 1, touch = chk.filter(near);
-  steps.push({ h: 'Check', t: two ? `${win} ${join0(chk.map(at))} both attack the king at once.` : `${win} ${at(c)} attacks the king.`, arrows: chk.map(s => ar(s, k)) });
+  steps.push({ h: 'Check', t: check(p, win, u).t, arrows: chk.map(s => ar(s, k)) });
   const prot = touch.map(s => { const g = guards(s).sort((a, b) => VAL[abs(p.b[a])] - VAL[abs(p.b[b])])[0]; return { s, g }; });
   const safe = prot.map(x => `${win} ${at(x.g)} protects the ${nm(x.s)}, and a king can't take a protected piece.`);
   const caps = two ? [] : pinned(m => mTo(m) === c || (mFlag(m) === 1 && mTo(m) - 16 * L === c));
@@ -234,5 +245,5 @@ function peek(p0, s, whose, rate) {
 function watch(p, me, last) { const h = hanging(p, me)[0]; if (!h) return -1; const a = p.attackers(h.s, -me); return a.includes(last) ? last : a.sort((x, y) => VAL[abs(p.b[x])] - VAL[abs(p.b[y])])[0]; }
 const accuracy = loss => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 
-root.Coach = { words, tell, analyse, botPlay, own, startSf, hanging, idea, whyBad, better, hint, grade, accuracy, lossOf, whyMate, peek, watch, win, isM, material, NM, get strong() { return !!sf; } };
+root.Coach = { words, tell, analyse, botPlay, own, startSf, hanging, idea, whyBad, better, hint, grade, accuracy, lossOf, check, whyMate, peek, watch, win, isM, material, NM, get strong() { return !!sf; } };
 })(self);
